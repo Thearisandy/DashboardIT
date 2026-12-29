@@ -31,12 +31,14 @@ button.ghost{background:#fff;color:#128590}button.full{width:100%;margin-top:16p
 .tl i{display:block;width:28px;height:28px;border-radius:50%;background:#dfe4e8;margin:0 auto 6px;line-height:28px;font-style:normal;color:#fff}.tl .ok i{background:#128590}
 .kv{display:grid;grid-template-columns:120px 1fr;gap:6px 10px;font-size:14px}.kv b{color:#667;font-weight:600}
 #reader{margin-top:10px}
+.scroll{overflow-x:auto;margin-top:12px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:8px;border-bottom:1px solid #eceff2;vertical-align:top}tr.klik{cursor:pointer}tr.klik:hover{background:#f6fafb}
 </style>
 </head>
 <body>
-<header>Lapor Kerusakan Aset IT<small>Laporkan kerusakan atau gangguan perangkat</small></header>
+<header>Lapor Kerusakan Aset IT<small>Laporkan kerusakan dan pantau progres laporan</small></header>
 <main>
 <div id="cfg"></div>
+<div class="tabs"><div class="tab on" data-t="buat">Buat laporan</div><div class="tab" data-t="cek">Progres laporan</div></div>
 
 <section id="s-buat" class="card">
   <label>Nomor aset (tertera pada stiker barcode)</label>
@@ -49,6 +51,11 @@ button.ghost{background:#fff;color:#128590}button.full{width:100%;margin-top:16p
   <div id="hasil"></div>
 </section>
 
+<section id="s-cek" class="card" style="display:none">
+  <label>Cari laporan (hanya melihat)</label>
+  <div class="row"><input id="tk" placeholder="Nomor tiket, nomor atau nama aset, unit, atau keluhan"><button id="bCek">Cari</button></div>
+  <div id="progres"></div><div id="hasilCari" class="scroll"></div>
+</section>
 </main>
 
 <script>
@@ -86,17 +93,10 @@ $('bKirim').onclick = async () => {
   const b = $('bKirim'); b.disabled = true;
   try {
     const r = await api('buatTiket', {no_aset:$('no').value, pelapor:$('pel').value, unit:$('unit').value, keluhan:$('kel').value});
-    $('hasil').innerHTML = msg('Laporan diterima untuk ' + esc(r.nama_aset) + '. Nomor tiket Anda:<div class="nomor">' + esc(r.id_tiket) + '</div>');
+    $('hasil').innerHTML = msg('Laporan diterima untuk ' + esc(r.nama_aset) + '. Nomor tiket Anda (progres bisa dilihat di tab Progres laporan):<div class="nomor">' + esc(r.id_tiket) + '</div>');
     ['no', 'pel', 'kel'].forEach(i => $(i).value = ''); $('infoAset').innerHTML = '';
   } catch (e) { $('hasil').innerHTML = msg(esc(e.message), 1); }
   b.disabled = false;
 };
 
-(async () => {
-  try { const o = await api('opsi'); $('unit').innerHTML += o.unit.map(u => `<option>${esc(u)}</option>`).join(''); }
-  catch (e) { $('cfg').innerHTML = msg(esc(e.message), 1); }
-  const qa = new URLSearchParams(location.search).get('aset'); if (qa) { $('no').value = qa; infoAset(); }
-})();
-</script>
-</body>
-</html>
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
