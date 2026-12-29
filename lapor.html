@@ -53,12 +53,13 @@ button.ghost{background:#fff;color:#128590}button.full{width:100%;margin-top:16p
 
 <script>
 /* ===== PENGATURAN: samakan dengan dashboard-it.html ===== */
-const API_URL = 'https://script.google.com/macros/s/AKfycby6X9V8L5Kzzxn3zXov9M_QMekpuGABSGhsuVJCd2t8cOKbf6KxUxwbuXT92A4-S6PT/exec';
+const API_URL = 'https://script.google.com/macros/s/GANTI_ID_DEPLOYMENT/exec';
 /* ======================================================== */
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const msg = (t, err) => `<div class="msg${err ? ' err' : ''}">${t}</div>`;
 let scanner = null;
+const ambilNo = t => { t = String(t || '').trim(); try { return new URL(t).searchParams.get('aset') || t; } catch (e) { return t; } };
 
 async function api(aksi, data = {}) {
   if (API_URL.includes('GANTI')) throw new Error('API_URL belum diisi');
@@ -69,15 +70,15 @@ async function api(aksi, data = {}) {
 }
 
 async function infoAset() {
-  const no = $('no').value.trim(); if (!no) { $('infoAset').innerHTML = ''; return false; }
+  const no = ambilNo($('no').value); if (!no) { $('infoAset').innerHTML = ''; return false; }
   try { const d = await api('cariAset', {nomor:no}); $('no').value = d.aset.nomor_aset; $('infoAset').innerHTML = msg(esc(d.aset.nama_aset) + (d.aset.penempatan ? ' - ' + esc(d.aset.penempatan) : '')); return true; }
   catch (e) { $('infoAset').innerHTML = msg(esc(e.message), 1); return false; }
 }
 $('no').onchange = infoAset;
 $('bKam').onclick = () => {
   if (scanner) { scanner.stop().catch(() => {}); scanner = null; $('reader').innerHTML = ''; return; }
-  scanner = new Html5Qrcode('reader');
-  scanner.start({facingMode:'environment'}, {fps:10, qrbox:250}, async t => { await scanner.stop(); scanner = null; $('reader').innerHTML = ''; $('no').value = t; infoAset(); })
+  scanner = new Html5Qrcode('reader', {formatsToSupport:[Html5QrcodeSupportedFormats.QR_CODE, Html5QrcodeSupportedFormats.CODE_128], experimentalFeatures:{useBarCodeDetectorIfSupported:true}, verbose:false});
+  scanner.start({facingMode:'environment'}, {fps:10, qrbox:(w, h) => ({width:Math.floor(Math.min(w - 16, 340)), height:Math.floor(Math.min(h - 16, 220))})}, async t => { await scanner.stop(); scanner = null; $('reader').innerHTML = ''; $('no').value = t; infoAset(); })
     .catch(() => { scanner = null; $('infoAset').innerHTML = msg('Kamera tidak bisa dibuka', 1); });
 };
 
