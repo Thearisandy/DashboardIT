@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lapor Kerusakan</title>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f2f3f5;color:#0f2038}
+header{background:#0f2038;color:#fff;padding:18px 20px;font-weight:700;font-size:17px}
+header small{display:block;font-weight:400;opacity:.7;font-size:12px;margin-top:2px}
+main{max-width:640px;margin:0 auto;padding:20px}
+.card{background:#fff;border:1px solid #e3e6ea;border-radius:14px;padding:20px;margin-bottom:16px}
+.tabs{display:flex;gap:8px;margin-bottom:16px}
+.tab{flex:1;text-align:center;padding:10px;border:1px solid #e3e6ea;border-radius:22px;font-size:14px;font-weight:600;color:#667;cursor:pointer;background:#fff}
+.tab.on{background:#128590;color:#fff;border-color:#128590}
+label{display:block;font-size:13px;font-weight:600;color:#556;margin:12px 0 5px}
+input,select,textarea{width:100%;padding:12px 13px;border:1.5px solid #c9d3dc;border-radius:10px;font-size:15px;font-family:inherit}
+input:focus,select:focus,textarea:focus{outline:none;border-color:#128590}
+.row{display:flex;gap:8px}.row input{flex:1}
+button{padding:12px 20px;border-radius:10px;border:1.5px solid #128590;font-weight:700;font-size:15px;cursor:pointer;background:#128590;color:#fff}
+button:disabled{opacity:.6;cursor:wait}
+button.ghost{background:#fff;color:#128590}button.full{width:100%;margin-top:16px}
+.msg{padding:12px 14px;border-radius:10px;margin-top:12px;font-size:14px;background:#e6f6ee;color:#14633a}
+.msg.err{background:#fdecec;color:#9b1c1c}
+.nomor{font-size:30px;font-weight:800;color:#128590;letter-spacing:1px;margin:6px 0}
+.badge{padding:3px 10px;border-radius:12px;font-size:12px;font-weight:600}
+.b-Baru{background:#fdecec;color:#9b1c1c}.b-Diproses{background:#fff4e0;color:#8a5200}.b-Selesai{background:#e6f6ee;color:#14633a}
+.tl{display:flex;margin:16px 0}.tl div{flex:1;text-align:center;font-size:13px;color:#99a}.tl div.ok{color:#14633a;font-weight:600}
+.tl i{display:block;width:28px;height:28px;border-radius:50%;background:#dfe4e8;margin:0 auto 6px;line-height:28px;font-style:normal;color:#fff}.tl .ok i{background:#128590}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:6px 10px;font-size:14px}.kv b{color:#667;font-weight:600}
+#reader{margin-top:10px}
+</style>
+</head>
+<body>
+<header>Lapor Kerusakan Aset IT<small>Laporkan kerusakan atau gangguan perangkat</small></header>
+<main>
+<div id="cfg"></div>
+
+<section id="s-buat" class="card">
+  <label>Nomor aset (tertera pada stiker barcode)</label>
+  <div class="row"><input id="no" placeholder="Contoh: 001-01.05.12.2021"><button class="ghost" id="bKam">Scan</button></div>
+  <div id="reader"></div><div id="infoAset"></div>
+  <label>Nama pelapor</label><input id="pel">
+  <label>Unit kerja</label><select id="unit"><option value="">Pilih unit kerja</option></select>
+  <label>Keluhan / kerusakan</label><textarea id="kel" rows="3" placeholder="Jelaskan masalah yang terjadi"></textarea>
+  <button class="full" id="bKirim">Kirim laporan</button>
+  <div id="hasil"></div>
+</section>
+
+</main>
+
+<script>
+/* ===== PENGATURAN: samakan dengan dashboard-it.html ===== */
+const API_URL = 'https://script.google.com/macros/s/AKfycby6X9V8L5Kzzxn3zXov9M_QMekpuGABSGhsuVJCd2t8cOKbf6KxUxwbuXT92A4-S6PT/exec';
+/* ======================================================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const msg = (t, err) => `<div class="msg${err ? ' err' : ''}">${t}</div>`;
+let scanner = null;
+
+async function api(aksi, data = {}) {
+  if (API_URL.includes('GANTI')) throw new Error('API_URL belum diisi');
+  const r = await fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({aksi, ...data})});
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error);
+  return j.data;
+}
+
+async function infoAset() {
+  const no = $('no').value.trim(); if (!no) { $('infoAset').innerHTML = ''; return false; }
+  try { const d = await api('cariAset', {nomor:no}); $('no').value = d.aset.nomor_aset; $('infoAset').innerHTML = msg(esc(d.aset.nama_aset) + (d.aset.penempatan ? ' - ' + esc(d.aset.penempatan) : '')); return true; }
+  catch (e) { $('infoAset').innerHTML = msg(esc(e.message), 1); return false; }
+}
+$('no').onchange = infoAset;
+$('bKam').onclick = () => {
+  if (scanner) { scanner.stop().catch(() => {}); scanner = null; $('reader').innerHTML = ''; return; }
+  scanner = new Html5Qrcode('reader');
+  scanner.start({facingMode:'environment'}, {fps:10, qrbox:250}, async t => { await scanner.stop(); scanner = null; $('reader').innerHTML = ''; $('no').value = t; infoAset(); })
+    .catch(() => { scanner = null; $('infoAset').innerHTML = msg('Kamera tidak bisa dibuka', 1); });
+};
+
+$('bKirim').onclick = async () => {
+  const b = $('bKirim'); b.disabled = true;
+  try {
+    const r = await api('buatTiket', {no_aset:$('no').value, pelapor:$('pel').value, unit:$('unit').value, keluhan:$('kel').value});
+    $('hasil').innerHTML = msg('Laporan diterima untuk ' + esc(r.nama_aset) + '. Nomor tiket Anda:<div class="nomor">' + esc(r.id_tiket) + '</div>');
+    ['no', 'pel', 'kel'].forEach(i => $(i).value = ''); $('infoAset').innerHTML = '';
+  } catch (e) { $('hasil').innerHTML = msg(esc(e.message), 1); }
+  b.disabled = false;
+};
+
+(async () => {
+  try { const o = await api('opsi'); $('unit').innerHTML += o.unit.map(u => `<option>${esc(u)}</option>`).join(''); }
+  catch (e) { $('cfg').innerHTML = msg(esc(e.message), 1); }
+  const qa = new URLSearchParams(location.search).get('aset'); if (qa) { $('no').value = qa; infoAset(); }
+})();
+</script>
+</body>
+</html>
