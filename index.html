@@ -6,6 +6,7 @@
 <title>Dashboard IT</title>
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f2f3f5;color:#0f2038;display:flex;min-height:100vh}
@@ -44,6 +45,7 @@ tr.klik{cursor:pointer}tr.klik:hover{background:#f6fafb}
 .tl{display:flex;margin:16px 0}.tl div{flex:1;text-align:center;font-size:13px;color:#99a}.tl div.ok{color:#14633a;font-weight:600}
 .tl i{display:block;width:28px;height:28px;border-radius:50%;background:#dfe4e8;margin:0 auto 6px;line-height:28px;font-style:normal;color:#fff}.tl .ok i{background:#128590}
 .ic{width:20px;height:20px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px}.duo .card{margin:0}.duo h3{margin-bottom:10px}.kosong{color:#8a94a0;font-size:14px;padding:30px 0;text-align:center}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
 .tile{background:#fff;border:1px solid #e3e6ea;border-radius:16px;padding:18px 14px;text-align:center;cursor:pointer;transition:.15s}
 .tile:hover{border-color:#128590;transform:translateY(-2px);box-shadow:0 6px 16px rgba(15,32,56,.08)}
@@ -145,15 +147,30 @@ function kamera(cb) {
 const tglId = t => t || '-';
 
 /* ---------- Beranda ---------- */
+let grafik = [];
+function gambar(r) {
+  grafik.forEach(c => c.destroy()); grafik = [];
+  if (typeof Chart === 'undefined') return;
+  const j = Object.entries(r.per_jenis).sort((a, b) => b[1] - a[1]);
+  if ($('g-jenis')) grafik.push(new Chart($('g-jenis'), {type:'bar', data:{labels:j.map(x => x[0]), datasets:[{data:j.map(x => x[1]), backgroundColor:'#128590', borderRadius:6}]},
+    options:{indexAxis:'y', maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{beginAtZero:true, ticks:{precision:0}}}}}));
+  if ($('g-status')) grafik.push(new Chart($('g-status'), {type:'doughnut', data:{labels:['Baru', 'Diproses', 'Selesai'], datasets:[{data:[r.baru, r.diproses, r.selesai], backgroundColor:['#d9534f', '#f0ad4e', '#2e9e6b']}]},
+    options:{maintainAspectRatio:false, plugins:{legend:{position:'bottom'}}}}));
+}
 async function vBeranda() {
-  let stat = '';
+  let stat = '', data = null;
   if (admin()) {
     $('isi').innerHTML = 'Memuat...';
-    try { const r = await api('ringkasan'); stat = `<div class="grid"><div class="stat">Total aset<b>${r.aset}</b></div><div class="stat">Laporan baru<b>${r.baru}</b></div><div class="stat">Sedang diproses<b>${r.diproses}</b></div><div class="stat">Selesai<b>${r.selesai}</b></div></div>`; }
-    catch (e) { stat = msg(e.message, 1); }
+    try {
+      const r = data = await api('ringkasan'), jml = Object.keys(r.per_jenis).length, total = r.baru + r.diproses + r.selesai;
+      stat = `<div class="grid"><div class="stat">Total aset<b>${r.aset}</b></div><div class="stat">Laporan baru<b>${r.baru}</b></div><div class="stat">Sedang diproses<b>${r.diproses}</b></div><div class="stat">Selesai<b>${r.selesai}</b></div></div>
+      <div class="duo"><div class="card"><h3>Aset per jenis</h3>${jml ? `<div style="position:relative;height:${Math.max(180, jml * 36)}px"><canvas id="g-jenis"></canvas></div>` : '<div class="kosong">Belum ada data aset</div>'}</div>
+      <div class="card"><h3>Status laporan kerusakan</h3>${total ? '<div style="position:relative;height:250px"><canvas id="g-status"></canvas></div>' : '<div class="kosong">Belum ada laporan</div>'}</div></div>`;
+    } catch (e) { stat = msg(e.message, 1); }
   }
   $('isi').innerHTML = `${stat}<div class="tiles">${MENU.filter(m => m.k !== 'beranda' && boleh(m)).map(m => `<div class="tile ${m.plan ? 'plan' : ''}" data-k="${m.k}"><div class="box">${ic(m.k)}</div><b>${m.t}</b><small>${m.plan ? 'Dalam perencanaan' : m.d}</small></div>`).join('')}</div>`;
   document.querySelectorAll('.tile').forEach(t => t.onclick = () => { pilihAset = null; pindah(t.dataset.k); });
+  if (data) gambar(data);
 }
 
 /* ---------- Monitoring Aset ---------- */
