@@ -356,14 +356,23 @@ async function vPerbaikan() {
   const hari = new Date().toLocaleDateString('sv-SE');
   const panjang = ['permasalahan', 'work_process', 'output', 'tindakan_yang_diperlukan', 'alasan_keterlambatan', 'evaluasi'];
   const tipe = k => /^(tgl_|tanggal)/.test(k) ? 'date' : /^jam_/.test(k) ? 'time' : 'text';
-  const kolom = s => `<div style="flex:1;min-width:210px"><label>${esc(s.label.replace(/_/g, ' '))}</label>` + (panjang.includes(s.key)
-    ? `<textarea data-k="${s.key}" rows="2" style="width:100%"></textarea>`
-    : `<input data-k="${s.key}" type="${tipe(s.key)}" ${tipe(s.key) === 'date' ? `value="${hari}"` : ''} style="width:100%">`) + '</div>';
+  const PILIHAN = {keterlambatan:['Ya', 'Tidak'], downtime:['Ya', 'Tidak'], status_perawatan:['Kerusakan', 'Perawatan'], breakdown_waktu_pelaporan:['Shift 1', 'Shift 2', 'Shift 3']};
+  const AWAL = {jumlah_kerusakan:'1', standart:'< 1 jam'};
+  const SEMBUNYI = ['status_perbiakan'];
+  const kolom = s => `<div style="flex:1;min-width:210px"><label>${esc(s.label.replace(/_/g, ' '))}</label>` + (PILIHAN[s.key]
+    ? `<select data-k="${s.key}" style="width:100%"><option value="">Pilih</option>${PILIHAN[s.key].map(x => `<option>${x}</option>`).join('')}</select>`
+    : panjang.includes(s.key)
+      ? `<textarea data-k="${s.key}" rows="2" style="width:100%"></textarea>`
+      : `<input data-k="${s.key}" type="${tipe(s.key)}" value="${tipe(s.key) === 'date' ? hari : esc(AWAL[s.key] || '')}" style="width:100%">`) + '</div>';
   $('isi').innerHTML = `<div class="card"><h3>Input perbaikan dari tiket</h3>
   <div class="row"><select id="r-tiket"><option value="">Pilih tiket yang belum selesai</option>${buka.map(t => `<option value="${esc(t.id_tiket)}">${esc(t.id_tiket)} - ${esc(t.nama_aset)} - ${esc(t.keluhan)}</option>`).join('')}</select></div>
-  <div class="row" id="frm">${skema.map(kolom).join('')}</div>
+  <div class="row" id="frm">${skema.filter(s => !SEMBUNYI.includes(s.key)).map(kolom).join('')}</div>
   <button id="bSelesai">Simpan &amp; tandai selesai</button> <button class="ghost" id="bSimpan">Simpan (tiket tetap diproses)</button> <button class="ghost" id="bProses">Tandai sedang diproses saja</button><div id="pesan" style="margin-top:12px"></div></div>
   <div class="card"><h3>Riwayat perbaikan terbaru</h3>${tbl(['Tiket', 'Aset', 'Teknisi', 'Permasalahan', 'Tindakan', 'Selesai'], selesai.map(t => [t.id_tiket, esc(t.nama_aset), esc(t.teknisi), esc(t.permasalahan), esc(t.tindakan), t.tgl_selesai]))}</div>`;
+  $('r-tiket').onchange = () => { // jam pelaporan terisi otomatis dari jam tiket masuk
+    const t = buka.find(x => x.id_tiket === $('r-tiket').value), f = document.querySelector('#frm [data-k="jam_pelaporan"]');
+    if (f) f.value = (t && t.jam_lapor) || '';
+  };
   const simpan = async selesaiFlag => {
     const nilai = {}; document.querySelectorAll('#frm [data-k]').forEach(e => nilai[e.dataset.k] = e.value);
     try { const r = await api('inputPerbaikan', {id_tiket:$('r-tiket').value, nilai, selesai:selesaiFlag});
@@ -393,12 +402,3 @@ $('fl').onsubmit = async e => {
     try { sessionStorage.setItem('dit', JSON.stringify({token:r.token, nama:r.nama})); } catch (e) {}
     $('login').style.display = 'none'; halaman = 'beranda'; pilihAset = null; buatMenu(); tampil();
   } catch (err) { $('le').textContent = err.message; }
-  $('lbtn').disabled = false;
-};
-$('lb').onclick = () => { $('login').style.display = 'none'; };
-
-/* ---------- Mulai ---------- */
-(async () => {
-  try { const s = JSON.parse(sessionStorage.getItem('dit') || 'null'); if (s) { S.token = s.token; S.nama = s.nama; } } catch (e) {}
-  const qa = new URLSearchParams(location.search).get('aset'); if (qa) { halaman = 'aset'; pilihAset = qa; }
-  buatMenu(); tampil();
