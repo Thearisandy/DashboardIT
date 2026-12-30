@@ -93,7 +93,10 @@ async function api(aksi, data = {}) {
   const r = await fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({aksi, token:S.token, ...data})});
   const j = await r.json();
   if (!j.ok) {
-    if (j.error === 'SESI') { keluar(); throw new Error('Sesi berakhir, silakan masuk kembali'); }
+    if (j.error === 'SESI') {
+      if (!S.token) throw new Error('Server belum diperbarui: tempel ulang Code.gs terbaru di Apps Script, lalu buat versi deployment baru.');
+      keluar(); throw new Error('Sesi berakhir, silakan masuk kembali');
+    }
     throw new Error(j.error);
   }
   return j.data;
@@ -399,6 +402,3 @@ $('lb').onclick = () => { $('login').style.display = 'none'; };
   try { const s = JSON.parse(sessionStorage.getItem('dit') || 'null'); if (s) { S.token = s.token; S.nama = s.nama; } } catch (e) {}
   const qa = new URLSearchParams(location.search).get('aset'); if (qa) { halaman = 'aset'; pilihAset = qa; }
   buatMenu(); tampil();
-  try { const o = await api('opsi'); S.unit = o.unit; S.jenis = o.jenis; } catch (e) { $('isi').insertAdjacentHTML('afterbegin', msg(e.message, 1)); }
-})();
-</script>
