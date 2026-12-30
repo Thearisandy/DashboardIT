@@ -72,7 +72,7 @@ async function api(aksi, data = {}) {
   if (API_URL.includes('GANTI')) throw new Error('API_URL belum diisi');
   const r = await fetch(API_URL, {method:'POST', headers:{'Content-Type':'text/plain'}, body:JSON.stringify({aksi, ...data})});
   const j = await r.json();
-  if (!j.ok) throw new Error(j.error);
+  if (!j.ok) throw new Error(j.error === 'SESI' ? 'Server belum diperbarui: tempel ulang Code.gs terbaru di Apps Script, lalu buat versi deployment baru.' : j.error);
   return j.data;
 }
 
@@ -100,3 +100,37 @@ $('bKirim').onclick = async () => {
 };
 
 document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  $('s-buat').style.display = t.dataset.t === 'buat' ? '' : 'none';
+  $('s-cek').style.display = t.dataset.t === 'cek' ? '' : 'none';
+  if (t.dataset.t === 'cek' && !$('hasilCari').innerHTML) cariTiket();
+});
+const lencana = s => `<span class="badge b-${esc(s)}">${esc(s)}</span>`;
+async function cariTiket() {
+  $('hasilCari').innerHTML = 'Memuat...'; $('progres').innerHTML = '';
+  try {
+    const l = await api('daftarTiket', {q:$('tk').value.trim()});
+    $('hasilCari').innerHTML = l.length ? `<table><thead><tr><th>Tiket</th><th>Tanggal</th><th>Aset</th><th>Unit</th><th>Keluhan</th><th>Status</th></tr></thead><tbody>${l.map(t => `<tr class="klik" data-id="${esc(t.id_tiket)}"><td>${esc(t.id_tiket)}</td><td>${t.tgl_lapor}</td><td>${esc(t.nama_aset)}</td><td>${esc(t.unit)}</td><td>${esc(t.keluhan)}</td><td>${lencana(t.status)}</td></tr>`).join('')}</tbody></table>` : msg('Tidak ada laporan yang cocok', 1);
+    document.querySelectorAll('#hasilCari tr.klik').forEach(r => r.onclick = () => lihat(r.dataset.id));
+  } catch (e) { $('hasilCari').innerHTML = msg(esc(e.message), 1); }
+}
+async function lihat(id) {
+  try {
+    const t = await api('cekTiket', {id});
+    const st = [['Dilaporkan', t.tgl_lapor], ['Diproses', t.tgl_proses], ['Selesai', t.tgl_selesai]];
+    $('progres').innerHTML = `<h3 style="margin-top:16px">${esc(t.id_tiket)} ${lencana(t.status)}</h3>
+    <div class="tl">${st.map((s, i) => `<div class="${s[1] ? 'ok' : ''}"><i>${s[1] ? '&#10003;' : i + 1}</i>${s[0]}<br>${s[1] || '-'}</div>`).join('')}</div>
+    <div class="kv"><b>Aset</b><span>${esc(t.nama_aset)}</span><b>Unit</b><span>${esc(t.unit) || '-'}</span><b>Keluhan</b><span>${esc(t.keluhan)}</span><b>Tindakan</b><span>${t.tindakan ? esc(t.tindakan) : 'Belum ada tindakan'}</span></div>`;
+    $('progres').scrollIntoView({behavior:'smooth'});
+  } catch (e) { $('progres').innerHTML = msg(esc(e.message), 1); }
+}
+$('bCek').onclick = cariTiket; $('tk').onkeydown = e => { if (e.key === 'Enter') cariTiket(); };
+
+(async () => {
+  try { const o = await api('opsi'); $('unit').innerHTML += o.unit.map(u => `<option>${esc(u)}</option>`).join(''); }
+  catch (e) { $('cfg').innerHTML = msg(esc(e.message), 1); }
+  const qa = new URLSearchParams(location.search).get('aset'); if (qa) { $('no').value = qa; infoAset(); }
+})();
+</script>
+</body>
+</html>
