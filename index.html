@@ -67,10 +67,21 @@ tr.klik{cursor:pointer}tr.klik:hover{background:#f6fafb}
 </style>
 </head>
 <body>
+<script>
+/* Penangkap kesalahan: kalau ada error JavaScript, pesannya tampil di layar (bukan halaman kosong). */
+function tampilGalat(t) {
+  var b = document.getElementById('galat');
+  if (!b) { b = document.createElement('div'); b.id = 'galat'; b.style.cssText = 'position:fixed;left:240px;right:12px;top:12px;z-index:99;background:#fdecec;color:#9b1c1c;border:1px solid #f3b4b4;border-radius:10px;padding:12px 14px;font:14px system-ui,sans-serif'; document.body.appendChild(b); }
+  b.textContent = 'Terjadi kesalahan: ' + t;
+}
+window.addEventListener('error', function (e) { if (e.message) tampilGalat(e.message + (e.lineno ? ' (baris ' + e.lineno + ')' : '')); });
+window.addEventListener('unhandledrejection', function (e) { tampilGalat(String((e.reason && e.reason.message) || e.reason)); });
+</script>
 <aside>
   <h1>DASHBOARD IT</h1>
   <div id="menu"></div>
   <div id="akun" style="margin-top:20px;padding:12px;border-top:1px solid #243650;font-size:13px"></div>
+  <div style="padding:0 12px;font-size:11px;opacity:.45">versi 30-12-2026 b</div>
 </aside>
 <div id="login"><form class="box" id="fl"><h1>DASHBOARD IT</h1><p>Masuk khusus petugas IT</p>
 <input id="lu" placeholder="Username / email" autocomplete="username"><input id="lp" type="password" placeholder="Password" autocomplete="current-password">
@@ -391,14 +402,3 @@ async function vPerbaikan() {
 function bukaLogin() { $('login').style.display = 'flex'; $('lu').value = ''; $('lp').value = ''; $('le').textContent = ''; $('lu').focus(); }
 function keluar() {
   S.token = null; S.nama = '';
-  try { sessionStorage.removeItem('dit'); } catch (e) {}
-  halaman = 'beranda'; pilihAset = null; buatMenu(); tampil();
-}
-$('fl').onsubmit = async e => {
-  e.preventDefault(); $('lbtn').disabled = true; $('le').textContent = '';
-  try {
-    const r = await api('login', {username:$('lu').value, password:$('lp').value});
-    S.token = r.token; S.nama = r.nama;
-    try { sessionStorage.setItem('dit', JSON.stringify({token:r.token, nama:r.nama})); } catch (e) {}
-    $('login').style.display = 'none'; halaman = 'beranda'; pilihAset = null; buatMenu(); tampil();
-  } catch (err) { $('le').textContent = err.message; }
